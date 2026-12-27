@@ -1,16 +1,16 @@
 {
-  "id": "b3692440-78ad-4750-a37b-fd2f76b6b8d0",
-  "version": "0.1.0",
-  "requiredApiVersion": "^1.44.0",
-  "iconFile": "icon.png",
-  "author": {
-    "name": "Peta Mashub",
-    "homepage": "https://github.com/pmashubb2005-cell",
-    "support": "https://github.com/pmashubb2005-cell"
-  },
-  "name": "Quick Note",
-  "nameSlug": "quick-note",
-  "classFile": "QuickNoteApp.ts",
-  "description": "Save, list, and clear personal quick notes from any Rocket.Chat room using the /quicknote slash command.",
-  "implements": []
+    "id": "b3692440-78ad-4750-a37b-fd2f76b6b8d0",
+    "version": "0.1.0",
+    "requiredApiVersion": "^1.41.0",
+    "iconFile": "icon.png",
+    "author": {
+        "name": "Peta Mashub",
+        "homepage": "https://github.com/pmashubb2005-cell",
+        "support": "https://github.com/pmashubb2005-cell"
+    },
+    "name": "Quick Note",
+    "nameSlug": "quick-note",
+    "classFile": "QuickNoteApp.ts",
+    "description": "Save, list, and clear personal quick notes from any Rocket.Chat room using the /quicknote slash command.",
+    "implements": []
 }
