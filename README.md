@@ -21,6 +21,12 @@ A lightweight TypeScript **Rocket.Chat App** that lets users save, list, and cle
 | `/quicknote clear` | Delete all your saved notes |
 | `/quicknote help` | Show usage help |
 
+## Live Demo
+
+Running `/quicknote list` in `#general` on a local **Rocket.Chat 6.4.8** server (private ephemeral response via `notifyUser`):
+
+![Quick Note /quicknote list live demo in Rocket.Chat](./docs/demo-quicknote-list.png)
+
 ## Verified Live Deployment (Rocket.Chat 6.4.8)
 
 Packaged with `@rocket.chat/apps-cli/1.14.0` and deployed live to a local Docker **Rocket.Chat 6.4.8** + **MongoDB 6.0** workspace (`Apps-Engine 1.41.0-alpha.312`):
