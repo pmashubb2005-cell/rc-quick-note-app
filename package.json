@@ -1,0 +1,14 @@
+{
+  "name": "rc-quick-note-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Rocket.Chat App for saving, listing, and clearing personal quick notes via /quicknote.",
+  "scripts": {
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "build": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@rocket.chat/apps-engine": "^1.44.0",
+    "typescript": "^5.4.0"
+  }
+}
