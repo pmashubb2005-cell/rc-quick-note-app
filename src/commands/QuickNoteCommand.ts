@@ -13,7 +13,9 @@ import {
   SlashCommandContext,
 } from "@rocket.chat/apps-engine/definition/slashcommands";
 import {
+  deleteNoteByIndex,
   formatNotesList,
+  formatSearchResults,
   HELP_TEXT,
   NoteEntry,
   parseQuickNoteArgs,
@@ -25,8 +27,9 @@ interface StoredNotes {
 
 export class QuickNoteCommand implements ISlashCommand {
   public command = "quicknote";
-  public i18nParamsExample = "add_list_clear_or_help";
-  public i18nDescription = "Save, list, or clear personal quick notes.";
+  public i18nParamsExample = "add_list_search_delete_clear_or_help";
+  public i18nDescription =
+    "Save, list, search, delete, or clear personal quick notes.";
   public providesPreview = false;
 
   public async executor(
@@ -68,6 +71,30 @@ export class QuickNoteCommand implements ISlashCommand {
       }
       case "list": {
         responseText = formatNotesList(currentNotes);
+        break;
+      }
+      case "search": {
+        responseText = formatSearchResults(currentNotes, parsed.query);
+        break;
+      }
+      case "delete": {
+        const { removed, updated } = deleteNoteByIndex(
+          currentNotes,
+          parsed.index
+        );
+        if (!removed) {
+          responseText = `Note #${parsed.index} not found. You currently have ${currentNotes.length} saved note(s).`;
+        } else if (updated.length === 0) {
+          await persistence.removeByAssociation(association);
+          responseText = `Deleted note #${parsed.index}: "${removed.text}"`;
+        } else {
+          await persistence.updateByAssociation(
+            association,
+            { notes: updated },
+            true
+          );
+          responseText = `Deleted note #${parsed.index}: "${removed.text}"`;
+        }
         break;
       }
       case "clear": {

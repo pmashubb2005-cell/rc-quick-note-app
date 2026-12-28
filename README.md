@@ -10,7 +10,7 @@
   <img src="https://img.shields.io/badge/TypeScript-5.x-3178C6" alt="TypeScript" />
 </p>
 
-A lightweight TypeScript **Rocket.Chat App** that lets users save, list, and clear personal quick notes from any room using the `/quicknote` slash command. All responses are delivered privately via `notifyUser`, and notes are persisted per user through the `@rocket.chat/apps-engine` persistence API (`RocketChatAssociationModel.USER`).
+A lightweight TypeScript **Rocket.Chat App** that lets users save, list, search, delete, and clear personal quick notes from any room using the `/quicknote` slash command. All responses are delivered privately via `notifyUser`, and notes are persisted per user through the `@rocket.chat/apps-engine` persistence API (`RocketChatAssociationModel.USER`).
 
 ## Commands
 
@@ -18,6 +18,8 @@ A lightweight TypeScript **Rocket.Chat App** that lets users save, list, and cle
 |---|---|
 | `/quicknote <text>` | Save a personal note |
 | `/quicknote list` | View all your saved notes |
+| `/quicknote search <keyword>` | Search saved notes (case-insensitive, keeps note numbers) |
+| `/quicknote delete <number>` | Delete a specific saved note by number |
 | `/quicknote clear` | Delete all your saved notes |
 | `/quicknote help` | Show usage help |
 

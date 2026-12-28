@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  deleteNoteByIndex,
   formatNotesList,
+  formatSearchResults,
   HELP_TEXT,
   parseQuickNoteArgs,
   type NoteEntry,
@@ -9,7 +11,7 @@ import {
 
 /**
  * End-to-end simulation of the /quicknote persistence lifecycle
- * (add -> add -> list -> clear -> list) across isolated users.
+ * (add -> add -> search -> delete -> list -> clear -> list) across isolated users.
  */
 function createNoteSession() {
   const store = new Map<string, NoteEntry[]>();
@@ -29,6 +31,20 @@ function createNoteSession() {
       }
       case "list":
         return formatNotesList(current);
+      case "search":
+        return formatSearchResults(current, parsed.query);
+      case "delete": {
+        const { removed, updated } = deleteNoteByIndex(current, parsed.index);
+        if (!removed) {
+          return `Note #${parsed.index} not found. You currently have ${current.length} saved note(s).`;
+        }
+        if (updated.length === 0) {
+          store.delete(userId);
+        } else {
+          store.set(userId, updated);
+        }
+        return `Deleted note #${parsed.index}: "${removed.text}"`;
+      }
       case "clear": {
         store.delete(userId);
         return current.length > 0
@@ -59,13 +75,29 @@ test("full /quicknote lifecycle works and keeps notes isolated per user", () => 
   assert.match(run("bob", ["list"]), /don't have any saved notes/i);
   assert.equal(run("bob", ["clear"]), "No saved notes to clear.");
 
-  // Alice sees both saved notes
+  // Alice sees both saved notes and can search/delete individually
   assert.equal(
     run("alice", ["list"]),
     "*Your quick notes (2):*\n1. Prepare GSoC proposal\n2. Join Friday Tea Time"
   );
+  assert.equal(
+    run("alice", ["search", "tea"]),
+    '*Matching notes for "tea" (1):*\n2. Join Friday Tea Time'
+  );
+  assert.equal(
+    run("alice", ["delete", "5"]),
+    "Note #5 not found. You currently have 2 saved note(s)."
+  );
+  assert.equal(
+    run("alice", ["delete", "1"]),
+    'Deleted note #1: "Prepare GSoC proposal"'
+  );
+  assert.equal(
+    run("alice", ["list"]),
+    "*Your quick notes (1):*\n1. Join Friday Tea Time"
+  );
 
-  // Clearing Alice's notes removes only hers
-  assert.equal(run("alice", ["clear"]), "Cleared 2 saved note(s).");
+  // Clearing Alice's remaining note removes only hers
+  assert.equal(run("alice", ["clear"]), "Cleared 1 saved note(s).");
   assert.match(run("alice", ["list"]), /don't have any saved notes/i);
 });

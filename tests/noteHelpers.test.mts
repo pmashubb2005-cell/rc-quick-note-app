@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  deleteNoteByIndex,
   formatNotesList,
+  formatSearchResults,
   parseQuickNoteArgs,
 } from "../src/utils/noteHelpers.ts";
 
@@ -14,6 +16,25 @@ test("parseQuickNoteArgs recognizes list, clear, and help subcommands", () => {
   assert.deepEqual(parseQuickNoteArgs(["list"]), { action: "list" });
   assert.deepEqual(parseQuickNoteArgs(["CLEAR"]), { action: "clear" });
   assert.deepEqual(parseQuickNoteArgs(["Help"]), { action: "help" });
+});
+
+test("parseQuickNoteArgs recognizes search and delete subcommands", () => {
+  assert.deepEqual(parseQuickNoteArgs(["search", "GSoC", "proposal"]), {
+    action: "search",
+    query: "GSoC proposal",
+  });
+  assert.deepEqual(parseQuickNoteArgs(["DELETE", "2"]), {
+    action: "delete",
+    index: 2,
+  });
+  assert.deepEqual(parseQuickNoteArgs(["delete", "0"]), {
+    action: "add",
+    text: "delete 0",
+  });
+  assert.deepEqual(parseQuickNoteArgs(["delete", "milk"]), {
+    action: "add",
+    text: "delete milk",
+  });
 });
 
 test("parseQuickNoteArgs treats multi-word input as an add note action", () => {
@@ -32,4 +53,33 @@ test("formatNotesList formats empty and populated note lists", () => {
     ]),
     "*Your quick notes (2):*\n1. Review PR #1527\n2. Join Friday Tea Time"
   );
+});
+
+test("formatSearchResults matches case-insensitively and preserves note numbers", () => {
+  const notes = [
+    { text: "Prepare GSoC 2027 proposal", createdAt: "2026-12-27T06:00:00.000Z" },
+    { text: "Join Friday Tea Time", createdAt: "2026-12-27T06:05:00.000Z" },
+    { text: "Draft GSoC timeline", createdAt: "2026-12-27T06:10:00.000Z" },
+  ];
+
+  assert.equal(
+    formatSearchResults(notes, "gsoc"),
+    '*Matching notes for "gsoc" (2):*\n1. Prepare GSoC 2027 proposal\n3. Draft GSoC timeline'
+  );
+  assert.equal(formatSearchResults(notes, "missing"), 'No notes matched "missing".');
+});
+
+test("deleteNoteByIndex removes valid entries and ignores out-of-range indices", () => {
+  const notes = [
+    { text: "First", createdAt: "2026-12-27T06:00:00.000Z" },
+    { text: "Second", createdAt: "2026-12-27T06:05:00.000Z" },
+  ];
+
+  const outOfRange = deleteNoteByIndex(notes, 3);
+  assert.equal(outOfRange.removed, null);
+  assert.deepEqual(outOfRange.updated, notes);
+
+  const deleted = deleteNoteByIndex(notes, 1);
+  assert.equal(deleted.removed?.text, "First");
+  assert.deepEqual(deleted.updated, [notes[1]]);
 });
