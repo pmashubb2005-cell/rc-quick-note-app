@@ -62,7 +62,7 @@ test("full /quicknote lifecycle works and keeps notes isolated per user", () => 
   // Alice sees both saved notes
   assert.equal(
     run("alice", ["list"]),
-    "**Your quick notes (2):**\n1. Prepare GSoC proposal\n2. Join Friday Tea Time"
+    "*Your quick notes (2):*\n1. Prepare GSoC proposal\n2. Join Friday Tea Time"
   );
 
   // Clearing Alice's notes removes only hers

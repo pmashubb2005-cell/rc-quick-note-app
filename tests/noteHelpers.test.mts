@@ -30,6 +30,6 @@ test("formatNotesList formats empty and populated note lists", () => {
       { text: "Review PR #1527", createdAt: "2026-12-27T06:00:00.000Z" },
       { text: "Join Friday Tea Time", createdAt: "2026-12-27T06:05:00.000Z" },
     ]),
-    "**Your quick notes (2):**\n1. Review PR #1527\n2. Join Friday Tea Time"
+    "*Your quick notes (2):*\n1. Review PR #1527\n2. Join Friday Tea Time"
   );
 });

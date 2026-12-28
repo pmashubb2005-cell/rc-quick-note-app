@@ -35,11 +35,11 @@ export function formatNotesList(notes: NoteEntry[]): string {
   }
 
   const lines = notes.map((note, idx) => `${idx + 1}. ${note.text}`);
-  return `**Your quick notes (${notes.length}):**\n${lines.join("\n")}`;
+  return `*Your quick notes (${notes.length}):*\n${lines.join("\n")}`;
 }
 
 export const HELP_TEXT = [
-  "**Quick Note usage:**",
+  "*Quick Note usage:*",
   "- `/quicknote <text>` — Save a personal note",
   "- `/quicknote list` — View your saved notes",
   "- `/quicknote clear` — Delete all your saved notes",
