@@ -32,11 +32,15 @@ A lightweight TypeScript **Rocket.Chat App** that lets users save, list, search,
 - **Delete note / Clear all:** Inline `danger` buttons update MongoDB persistence and refresh the modal in place.
 - **No-trigger fallback:** Running `/quicknote modal` without a UI `triggerId` (e.g., headless REST `commands.run`) returns a helpful message pointing to `/quicknote list`.
 
-> **Honesty note:** The Docker live demo screenshot below was captured on `v0.1.0` slash commands. The `v0.2.0` `edit` subcommand and UIKit modal are verified via TypeScript (`tsc --noEmit`) and unit/lifecycle tests (`12/12`), and have not yet been re-tested live inside Docker.
+> **Live verified (`v0.2.0`):** Deployed to local Docker **Rocket.Chat 6.4.8** (`status: auto_enabled`, `quick-note_0.2.0.zip`) and tested interactively in `#general`: opening `/quicknote modal`, clicking **Save Note** (`Saved notes (2)` → `(3)` live update), and clicking **Delete** (`(3)` → `(2)` live update) all worked with zero UIKit or app errors. *(Minor UX note: the textarea keeps the submitted text until cleared manually.)*
 
 ## Live Demo
 
-Running `/quicknote list` in `#general` on a local **Rocket.Chat 6.4.8** server (private ephemeral response via `notifyUser`):
+Opening `/quicknote modal` in `#general` on a local **Rocket.Chat 6.4.8** server (`v0.2.0` interactive UIKit modal):
+
+![Quick Note /quicknote modal live demo in Rocket.Chat](./docs/demo-quicknote-modal.png)
+
+Running `/quicknote list` in `#general` (private ephemeral response via `notifyUser`):
 
 ![Quick Note /quicknote list live demo in Rocket.Chat](./docs/demo-quicknote-list.png)
 
