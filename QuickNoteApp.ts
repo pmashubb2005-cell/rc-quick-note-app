@@ -18,10 +18,13 @@ import {
 import { QuickNoteCommand } from "./src/commands/QuickNoteCommand";
 import {
   buildQuickNotesModal,
+  extractNoteTextFromState,
+  parseModalMetadata,
+  QUICK_NOTE_CANCEL_EDIT_ACTION_ID,
   QUICK_NOTE_CLEAR_ACTION_ID,
   QUICK_NOTE_DELETE_ACTION_ID,
+  QUICK_NOTE_EDIT_ACTION_ID,
   QUICK_NOTE_INPUT_ACTION_ID,
-  QUICK_NOTE_INPUT_BLOCK_ID,
   QUICK_NOTE_MODAL_ID,
 } from "./src/modals/quickNotesModal";
 import {
@@ -29,7 +32,11 @@ import {
   getUserNotes,
   saveUserNotes,
 } from "./src/storage/notesStore";
-import { deleteNoteByIndex, NoteEntry } from "./src/utils/noteHelpers";
+import {
+  deleteNoteByIndex,
+  editNoteByIndex,
+  NoteEntry,
+} from "./src/utils/noteHelpers";
 
 export class QuickNoteApp extends App implements IUIKitInteractionHandler {
   constructor(info: IAppInfo, logger: ILogger, accessors: IAppAccessors) {
@@ -55,13 +62,12 @@ export class QuickNoteApp extends App implements IUIKitInteractionHandler {
       return context.getInteractionResponder().successResponse();
     }
 
-    const state = data.view.state as Record<
-      string,
-      Record<string, string | undefined>
-    >;
-    const rawText =
-      state?.[QUICK_NOTE_INPUT_BLOCK_ID]?.[QUICK_NOTE_INPUT_ACTION_ID] ?? "";
-    const text = rawText.trim();
+    const metadata = parseModalMetadata(data.view.private_metadata);
+    const currentRevision = metadata.inputRevision ?? 0;
+    const state = data.view.state as
+      | Record<string, Record<string, string | undefined>>
+      | undefined;
+    const text = extractNoteTextFromState(state, currentRevision).trim();
 
     if (!text) {
       return context.getInteractionResponder().viewErrorResponse({
@@ -73,13 +79,37 @@ export class QuickNoteApp extends App implements IUIKitInteractionHandler {
     }
 
     const currentNotes = await getUserNotes(read, data.user.id);
-    const updatedNotes: NoteEntry[] = [
-      ...currentNotes,
-      { text, createdAt: new Date().toISOString() },
-    ];
+    let updatedNotes: NoteEntry[];
+
+    if (metadata.editingIndex !== undefined) {
+      const { previous, updated } = editNoteByIndex(
+        currentNotes,
+        metadata.editingIndex,
+        text
+      );
+      if (!previous) {
+        return context.getInteractionResponder().viewErrorResponse({
+          viewId: QUICK_NOTE_MODAL_ID,
+          errors: {
+            [QUICK_NOTE_INPUT_ACTION_ID]:
+              "That note no longer exists. Click Cancel Edit to return to your list.",
+          },
+        });
+      }
+      updatedNotes = updated;
+    } else {
+      updatedNotes = [
+        ...currentNotes,
+        { text, createdAt: new Date().toISOString() },
+      ];
+    }
+
     await saveUserNotes(persistence, data.user.id, updatedNotes);
 
-    const updatedModal = buildQuickNotesModal(this.getID(), updatedNotes);
+    // Rotate the input blockId so Rocket.Chat clears the textarea cleanly.
+    const updatedModal = buildQuickNotesModal(this.getID(), updatedNotes, {
+      inputRevision: currentRevision + 1,
+    });
     return context
       .getInteractionResponder()
       .updateModalViewResponse(updatedModal);
@@ -94,6 +124,29 @@ export class QuickNoteApp extends App implements IUIKitInteractionHandler {
   ): Promise<IUIKitResponse> {
     const data = context.getInteractionData();
     const userId = data.user.id;
+    const nextRevision = Date.now();
+
+    if (data.actionId === QUICK_NOTE_EDIT_ACTION_ID) {
+      const index = Number(data.value);
+      const currentNotes = await getUserNotes(read, userId);
+      const updatedModal = buildQuickNotesModal(this.getID(), currentNotes, {
+        editingIndex: index,
+        inputRevision: nextRevision,
+      });
+      return context
+        .getInteractionResponder()
+        .updateModalViewResponse(updatedModal);
+    }
+
+    if (data.actionId === QUICK_NOTE_CANCEL_EDIT_ACTION_ID) {
+      const currentNotes = await getUserNotes(read, userId);
+      const updatedModal = buildQuickNotesModal(this.getID(), currentNotes, {
+        inputRevision: nextRevision,
+      });
+      return context
+        .getInteractionResponder()
+        .updateModalViewResponse(updatedModal);
+    }
 
     if (data.actionId === QUICK_NOTE_DELETE_ACTION_ID) {
       const index = Number(data.value);
@@ -104,7 +157,9 @@ export class QuickNoteApp extends App implements IUIKitInteractionHandler {
         await saveUserNotes(persistence, userId, updated);
       }
 
-      const updatedModal = buildQuickNotesModal(this.getID(), updated);
+      const updatedModal = buildQuickNotesModal(this.getID(), updated, {
+        inputRevision: nextRevision,
+      });
       return context
         .getInteractionResponder()
         .updateModalViewResponse(updatedModal);
@@ -112,7 +167,9 @@ export class QuickNoteApp extends App implements IUIKitInteractionHandler {
 
     if (data.actionId === QUICK_NOTE_CLEAR_ACTION_ID) {
       await clearUserNotes(persistence, userId);
-      const updatedModal = buildQuickNotesModal(this.getID(), []);
+      const updatedModal = buildQuickNotesModal(this.getID(), [], {
+        inputRevision: nextRevision,
+      });
       return context
         .getInteractionResponder()
         .updateModalViewResponse(updatedModal);

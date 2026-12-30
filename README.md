@@ -25,14 +25,14 @@ A lightweight TypeScript **Rocket.Chat App** that lets users save, list, search,
 | `/quicknote clear` | Delete all your saved notes |
 | `/quicknote help` | Show usage help |
 
-## Interactive UIKit Modal (`v0.2.0`)
+## Interactive UIKit Modal (`v0.2.1`)
 
 `QuickNoteApp` implements `IUIKitInteractionHandler` using modern `@rocket.chat/ui-kit` `LayoutBlock`s (zero deprecated `getBlockBuilder` APIs) and `modify.getUiController().openSurfaceView(...)`:
-- **Add note:** Submit the multiline `plain_text_input` — blank submissions return a `viewErrorResponse` inline error; valid notes persist and refresh the modal live via `updateModalViewResponse`.
-- **Delete note / Clear all:** Inline `danger` buttons update MongoDB persistence and refresh the modal in place.
+- **Add note (auto-clears input):** Submit the multiline `plain_text_input` — blank submissions return a `viewErrorResponse` inline error; valid notes persist, rotate the input `blockId` so the textarea clears automatically, and refresh the modal live via `updateModalViewResponse`.
+- **Inline Edit / Delete / Clear all:** Every saved note includes both **Edit** and **Delete** buttons. Clicking **Edit** switches the modal into edit mode (`Edit note #N`, pre-filled via `initialValue`, **Save Changes**, and **Cancel Edit**).
 - **No-trigger fallback:** Running `/quicknote modal` without a UI `triggerId` (e.g., headless REST `commands.run`) returns a helpful message pointing to `/quicknote list`.
 
-> **Live verified (`v0.2.0`):** Deployed to local Docker **Rocket.Chat 6.4.8** (`status: auto_enabled`, `quick-note_0.2.0.zip`) and tested interactively in `#general`: opening `/quicknote modal`, clicking **Save Note** (`Saved notes (2)` → `(3)` live update), and clicking **Delete** (`(3)` → `(2)` live update) all worked with zero UIKit or app errors. *(Minor UX note: the textarea keeps the submitted text until cleared manually.)*
+> **Live verified (`v0.2.0`):** Deployed to local Docker **Rocket.Chat 6.4.8** (`status: auto_enabled`, `quick-note_0.2.0.zip`) and tested interactively in `#general`: opening `/quicknote modal`, clicking **Save Note**, and clicking **Delete** all worked with zero UIKit or app errors. `v0.2.1` adds textarea auto-clear (`blockId` rotation) and inline **Edit** mode, verified via `tsc --noEmit` and `14/14` unit/lifecycle tests (not yet re-deployed live in Docker).
 
 ## Live Demo
 
@@ -94,7 +94,7 @@ Verified persisted document in `rocketchat.rocketchat_apps_persistence`:
 
 > **Note:** Also verified packaging and upload against **Rocket.Chat 7.0.0** (`dist/quick-note_0.1.0.zip` uploaded cleanly); Rocket.Chat 7.0.0 Community enforces `Private apps: 0 / 0`, so live slash-command execution was verified on **Rocket.Chat 6.4.8**.
 
-## Verified Output (TypeScript & Tests — `v0.2.0`)
+## Verified Output (TypeScript & Tests — `v0.2.1`)
 
 Verified locally on **Node.js v24.14.0**:
 
@@ -117,10 +117,12 @@ Verified locally on **Node.js v24.14.0**:
 ✔ deleteNoteByIndex removes valid entries and ignores out-of-range indices
 ✔ full /quicknote lifecycle works and keeps notes isolated per user
 ✔ buildQuickNotesModal renders empty state without clear action
-✔ buildQuickNotesModal renders saved notes with delete buttons and clear all
-ℹ tests 12
+✔ buildQuickNotesModal renders edit and delete buttons for saved notes plus clear all
+✔ buildQuickNotesModal enters inline edit mode with initialValue and Cancel Edit
+✔ extractNoteTextFromState reads rotated blockIds cleanly
+ℹ tests 14
 ℹ suites 0
-ℹ pass 12
+ℹ pass 14
 ℹ fail 0
 ```
 

@@ -1,6 +1,6 @@
 {
   "name": "rc-quick-note-app",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "Rocket.Chat App for saving, listing, searching, editing, deleting, clearing, and managing personal quick notes in a UIKit modal via /quicknote.",
   "scripts": {
