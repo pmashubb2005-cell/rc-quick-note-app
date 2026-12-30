@@ -7,7 +7,9 @@ export type ParsedCommand =
   | { action: "add"; text: string }
   | { action: "list" }
   | { action: "search"; query: string }
+  | { action: "edit"; index: number; text: string }
   | { action: "delete"; index: number }
+  | { action: "modal" }
   | { action: "clear" }
   | { action: "help" };
 
@@ -21,6 +23,9 @@ export function parseQuickNoteArgs(args: string[]): ParsedCommand {
   if (first === "list" && cleaned.length === 1) {
     return { action: "list" };
   }
+  if ((first === "modal" || first === "ui") && cleaned.length === 1) {
+    return { action: "modal" };
+  }
   if (first === "clear" && cleaned.length === 1) {
     return { action: "clear" };
   }
@@ -30,6 +35,12 @@ export function parseQuickNoteArgs(args: string[]): ParsedCommand {
   if (first === "search" && cleaned.length >= 2) {
     return { action: "search", query: cleaned.slice(1).join(" ") };
   }
+  if (first === "edit" && cleaned.length >= 3 && /^\d+$/.test(cleaned[1])) {
+    const index = Number(cleaned[1]);
+    if (Number.isSafeInteger(index) && index >= 1) {
+      return { action: "edit", index, text: cleaned.slice(2).join(" ") };
+    }
+  }
   if (first === "delete" && cleaned.length === 2 && /^\d+$/.test(cleaned[1])) {
     const index = Number(cleaned[1]);
     if (Number.isSafeInteger(index) && index >= 1) {
@@ -38,6 +49,27 @@ export function parseQuickNoteArgs(args: string[]): ParsedCommand {
   }
 
   return { action: "add", text: cleaned.join(" ") };
+}
+
+export function editNoteByIndex(
+  notes: NoteEntry[],
+  index: number,
+  newText: string
+): { previous: NoteEntry | null; updated: NoteEntry[] } {
+  if (index < 1 || index > notes.length) {
+    return { previous: null, updated: notes };
+  }
+
+  const trimmed = newText.trim();
+  if (!trimmed) {
+    return { previous: null, updated: notes };
+  }
+
+  const previous = notes[index - 1];
+  const updated = notes.map((note, idx) =>
+    idx === index - 1 ? { ...note, text: trimmed } : note
+  );
+  return { previous, updated };
 }
 
 export function deleteNoteByIndex(
@@ -81,7 +113,9 @@ export const HELP_TEXT = [
   "- `/quicknote <text>` — Save a personal note",
   "- `/quicknote list` — View your saved notes",
   "- `/quicknote search <keyword>` — Search your saved notes",
+  "- `/quicknote edit <number> <new text>` — Update a saved note by number",
   "- `/quicknote delete <number>` — Delete a specific note by number",
+  "- `/quicknote modal` — Open the interactive Quick Notes modal",
   "- `/quicknote clear` — Delete all your saved notes",
   "- `/quicknote help` — Show this help message",
 ].join("\n");

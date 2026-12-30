@@ -10,7 +10,7 @@
   <img src="https://img.shields.io/badge/TypeScript-5.x-3178C6" alt="TypeScript" />
 </p>
 
-A lightweight TypeScript **Rocket.Chat App** that lets users save, list, search, delete, and clear personal quick notes from any room using the `/quicknote` slash command. All responses are delivered privately via `notifyUser`, and notes are persisted per user through the `@rocket.chat/apps-engine` persistence API (`RocketChatAssociationModel.USER`).
+A lightweight TypeScript **Rocket.Chat App** that lets users save, list, search, edit, delete, clear, and manage personal quick notes from any room using `/quicknote` — including an interactive **UIKit Modal** (`/quicknote modal`). All slash-command responses are delivered privately via `notifyUser`, and notes are persisted per user through the `@rocket.chat/apps-engine` persistence API (`RocketChatAssociationModel.USER`).
 
 ## Commands
 
@@ -19,9 +19,20 @@ A lightweight TypeScript **Rocket.Chat App** that lets users save, list, search,
 | `/quicknote <text>` | Save a personal note |
 | `/quicknote list` | View all your saved notes |
 | `/quicknote search <keyword>` | Search saved notes (case-insensitive, keeps note numbers) |
+| `/quicknote edit <number> <new text>` | Update a saved note by number |
 | `/quicknote delete <number>` | Delete a specific saved note by number |
+| `/quicknote modal` (or `ui`) | Open the interactive UIKit modal to add, delete, or clear notes |
 | `/quicknote clear` | Delete all your saved notes |
 | `/quicknote help` | Show usage help |
+
+## Interactive UIKit Modal (`v0.2.0`)
+
+`QuickNoteApp` implements `IUIKitInteractionHandler` using modern `@rocket.chat/ui-kit` `LayoutBlock`s (zero deprecated `getBlockBuilder` APIs) and `modify.getUiController().openSurfaceView(...)`:
+- **Add note:** Submit the multiline `plain_text_input` — blank submissions return a `viewErrorResponse` inline error; valid notes persist and refresh the modal live via `updateModalViewResponse`.
+- **Delete note / Clear all:** Inline `danger` buttons update MongoDB persistence and refresh the modal in place.
+- **No-trigger fallback:** Running `/quicknote modal` without a UI `triggerId` (e.g., headless REST `commands.run`) returns a helpful message pointing to `/quicknote list`.
+
+> **Honesty note:** The Docker live demo screenshot below was captured on `v0.1.0` slash commands. The `v0.2.0` `edit` subcommand and UIKit modal are verified via TypeScript (`tsc --noEmit`) and unit/lifecycle tests (`12/12`), and have not yet been re-tested live inside Docker.
 
 ## Live Demo
 
@@ -79,7 +90,7 @@ Verified persisted document in `rocketchat.rocketchat_apps_persistence`:
 
 > **Note:** Also verified packaging and upload against **Rocket.Chat 7.0.0** (`dist/quick-note_0.1.0.zip` uploaded cleanly); Rocket.Chat 7.0.0 Community enforces `Private apps: 0 / 0`, so live slash-command execution was verified on **Rocket.Chat 6.4.8**.
 
-## Verified Output (TypeScript & Tests)
+## Verified Output (TypeScript & Tests — `v0.2.0`)
 
 Verified locally on **Node.js v24.14.0**:
 
@@ -91,14 +102,21 @@ Verified locally on **Node.js v24.14.0**:
 > npm test
 > node --experimental-strip-types --test tests/*.test.mts
 
-✔ parseQuickNoteArgs returns help when no arguments are given (1.2758ms)
-✔ parseQuickNoteArgs recognizes list, clear, and help subcommands (0.1758ms)
-✔ parseQuickNoteArgs treats multi-word input as an add note action (0.1271ms)
-✔ formatNotesList formats empty and populated note lists (0.3163ms)
-✔ full /quicknote lifecycle works and keeps notes isolated per user (1.7535ms)
-ℹ tests 5
+✔ parseQuickNoteArgs returns help when no arguments are given
+✔ parseQuickNoteArgs recognizes list, modal, ui, clear, and help subcommands
+✔ parseQuickNoteArgs recognizes edit subcommand and validates arguments
+✔ editNoteByIndex updates valid entries and rejects invalid index or blank text
+✔ parseQuickNoteArgs recognizes search and delete subcommands
+✔ parseQuickNoteArgs treats multi-word input as an add note action
+✔ formatNotesList formats empty and populated note lists
+✔ formatSearchResults matches case-insensitively and preserves note numbers
+✔ deleteNoteByIndex removes valid entries and ignores out-of-range indices
+✔ full /quicknote lifecycle works and keeps notes isolated per user
+✔ buildQuickNotesModal renders empty state without clear action
+✔ buildQuickNotesModal renders saved notes with delete buttons and clear all
+ℹ tests 12
 ℹ suites 0
-ℹ pass 5
+ℹ pass 12
 ℹ fail 0
 ```
 
@@ -115,11 +133,16 @@ rc-quick-note-app/
 ├── src/
 │   ├── commands/
 │   │   └── QuickNoteCommand.ts
+│   ├── modals/
+│   │   └── quickNotesModal.ts
+│   ├── storage/
+│   │   └── notesStore.ts
 │   └── utils/
 │       └── noteHelpers.ts
 └── tests/
     ├── noteHelpers.test.mts
-    └── quickNoteFlow.test.mts
+    ├── quickNoteFlow.test.mts
+    └── quickNotesModal.test.mts
 ```
 
 ## Run Locally

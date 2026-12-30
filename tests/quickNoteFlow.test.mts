@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   deleteNoteByIndex,
+  editNoteByIndex,
   formatNotesList,
   formatSearchResults,
   HELP_TEXT,
@@ -33,6 +34,18 @@ function createNoteSession() {
         return formatNotesList(current);
       case "search":
         return formatSearchResults(current, parsed.query);
+      case "edit": {
+        const { previous, updated } = editNoteByIndex(
+          current,
+          parsed.index,
+          parsed.text
+        );
+        if (!previous) {
+          return `Note #${parsed.index} not found. You currently have ${current.length} saved note(s).`;
+        }
+        store.set(userId, updated);
+        return `Updated note #${parsed.index}: "${parsed.text}"`;
+      }
       case "delete": {
         const { removed, updated } = deleteNoteByIndex(current, parsed.index);
         if (!removed) {
@@ -85,6 +98,10 @@ test("full /quicknote lifecycle works and keeps notes isolated per user", () => 
     '*Matching notes for "tea" (1):*\n2. Join Friday Tea Time'
   );
   assert.equal(
+    run("alice", ["edit", "2", "Join", "Community", "Call"]),
+    'Updated note #2: "Join Community Call"'
+  );
+  assert.equal(
     run("alice", ["delete", "5"]),
     "Note #5 not found. You currently have 2 saved note(s)."
   );
@@ -94,7 +111,7 @@ test("full /quicknote lifecycle works and keeps notes isolated per user", () => 
   );
   assert.equal(
     run("alice", ["list"]),
-    "*Your quick notes (1):*\n1. Join Friday Tea Time"
+    "*Your quick notes (1):*\n1. Join Community Call"
   );
 
   // Clearing Alice's remaining note removes only hers

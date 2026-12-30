@@ -5,15 +5,19 @@ import {
   IRead,
 } from "@rocket.chat/apps-engine/definition/accessors";
 import {
-  RocketChatAssociationModel,
-  RocketChatAssociationRecord,
-} from "@rocket.chat/apps-engine/definition/metadata";
-import {
   ISlashCommand,
   SlashCommandContext,
 } from "@rocket.chat/apps-engine/definition/slashcommands";
+import { UIKitSurfaceType } from "@rocket.chat/apps-engine/definition/uikit";
+import { buildQuickNotesModal } from "../modals/quickNotesModal";
+import {
+  clearUserNotes,
+  getUserNotes,
+  saveUserNotes,
+} from "../storage/notesStore";
 import {
   deleteNoteByIndex,
+  editNoteByIndex,
   formatNotesList,
   formatSearchResults,
   HELP_TEXT,
@@ -21,16 +25,14 @@ import {
   parseQuickNoteArgs,
 } from "../utils/noteHelpers";
 
-interface StoredNotes {
-  notes: NoteEntry[];
-}
-
 export class QuickNoteCommand implements ISlashCommand {
   public command = "quicknote";
-  public i18nParamsExample = "add_list_search_delete_clear_or_help";
+  public i18nParamsExample = "add_list_search_edit_delete_modal_clear_or_help";
   public i18nDescription =
-    "Save, list, search, delete, or clear personal quick notes.";
+    "Save, list, search, edit, delete, clear, or manage quick notes in a modal.";
   public providesPreview = false;
+
+  constructor(private readonly appId: string) {}
 
   public async executor(
     context: SlashCommandContext,
@@ -41,17 +43,31 @@ export class QuickNoteCommand implements ISlashCommand {
   ): Promise<void> {
     const sender = context.getSender();
     const room = context.getRoom();
-    const association = new RocketChatAssociationRecord(
-      RocketChatAssociationModel.USER,
-      sender.id
-    );
-
     const parsed = parseQuickNoteArgs(context.getArguments());
-    const persistenceRead = read.getPersistenceReader();
-    const existingRecords = (await persistenceRead.readByAssociation(
-      association
-    )) as StoredNotes[];
-    const currentNotes: NoteEntry[] = existingRecords[0]?.notes ?? [];
+    const currentNotes = await getUserNotes(read, sender.id);
+
+    if (parsed.action === "modal") {
+      const triggerId = context.getTriggerId();
+      if (!triggerId) {
+        await this.notify(
+          modify,
+          room,
+          sender,
+          "Unable to open the Quick Notes modal without a UI trigger. Try `/quicknote list` instead."
+        );
+        return;
+      }
+
+      const modal = buildQuickNotesModal(this.appId, currentNotes);
+      await modify
+        .getUiController()
+        .openSurfaceView(
+          { type: UIKitSurfaceType.MODAL, ...modal },
+          { triggerId },
+          sender
+        );
+      return;
+    }
 
     let responseText: string;
 
@@ -61,11 +77,7 @@ export class QuickNoteCommand implements ISlashCommand {
           ...currentNotes,
           { text: parsed.text, createdAt: new Date().toISOString() },
         ];
-        await persistence.updateByAssociation(
-          association,
-          { notes: updatedNotes },
-          true
-        );
+        await saveUserNotes(persistence, sender.id, updatedNotes);
         responseText = `Saved note #${updatedNotes.length}: "${parsed.text}"`;
         break;
       }
@@ -77,6 +89,20 @@ export class QuickNoteCommand implements ISlashCommand {
         responseText = formatSearchResults(currentNotes, parsed.query);
         break;
       }
+      case "edit": {
+        const { previous, updated } = editNoteByIndex(
+          currentNotes,
+          parsed.index,
+          parsed.text
+        );
+        if (!previous) {
+          responseText = `Note #${parsed.index} not found. You currently have ${currentNotes.length} saved note(s).`;
+        } else {
+          await saveUserNotes(persistence, sender.id, updated);
+          responseText = `Updated note #${parsed.index}: "${parsed.text}"`;
+        }
+        break;
+      }
       case "delete": {
         const { removed, updated } = deleteNoteByIndex(
           currentNotes,
@@ -84,21 +110,14 @@ export class QuickNoteCommand implements ISlashCommand {
         );
         if (!removed) {
           responseText = `Note #${parsed.index} not found. You currently have ${currentNotes.length} saved note(s).`;
-        } else if (updated.length === 0) {
-          await persistence.removeByAssociation(association);
-          responseText = `Deleted note #${parsed.index}: "${removed.text}"`;
         } else {
-          await persistence.updateByAssociation(
-            association,
-            { notes: updated },
-            true
-          );
+          await saveUserNotes(persistence, sender.id, updated);
           responseText = `Deleted note #${parsed.index}: "${removed.text}"`;
         }
         break;
       }
       case "clear": {
-        await persistence.removeByAssociation(association);
+        await clearUserNotes(persistence, sender.id);
         responseText =
           currentNotes.length > 0
             ? `Cleared ${currentNotes.length} saved note(s).`
@@ -112,12 +131,21 @@ export class QuickNoteCommand implements ISlashCommand {
       }
     }
 
+    await this.notify(modify, room, sender, responseText);
+  }
+
+  private async notify(
+    modify: IModify,
+    room: ReturnType<SlashCommandContext["getRoom"]>,
+    sender: ReturnType<SlashCommandContext["getSender"]>,
+    text: string
+  ): Promise<void> {
     const message = modify
       .getCreator()
       .startMessage()
       .setRoom(room)
       .setSender(sender)
-      .setText(responseText);
+      .setText(text);
 
     await modify.getNotifier().notifyUser(sender, message.getMessage());
   }

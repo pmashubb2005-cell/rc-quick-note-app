@@ -1,13 +1,37 @@
 import {
   IAppAccessors,
   IConfigurationExtend,
+  IHttp,
   ILogger,
+  IModify,
+  IPersistence,
+  IRead,
 } from "@rocket.chat/apps-engine/definition/accessors";
 import { App } from "@rocket.chat/apps-engine/definition/App";
 import { IAppInfo } from "@rocket.chat/apps-engine/definition/metadata";
+import {
+  IUIKitInteractionHandler,
+  IUIKitResponse,
+  UIKitBlockInteractionContext,
+  UIKitViewSubmitInteractionContext,
+} from "@rocket.chat/apps-engine/definition/uikit";
 import { QuickNoteCommand } from "./src/commands/QuickNoteCommand";
+import {
+  buildQuickNotesModal,
+  QUICK_NOTE_CLEAR_ACTION_ID,
+  QUICK_NOTE_DELETE_ACTION_ID,
+  QUICK_NOTE_INPUT_ACTION_ID,
+  QUICK_NOTE_INPUT_BLOCK_ID,
+  QUICK_NOTE_MODAL_ID,
+} from "./src/modals/quickNotesModal";
+import {
+  clearUserNotes,
+  getUserNotes,
+  saveUserNotes,
+} from "./src/storage/notesStore";
+import { deleteNoteByIndex, NoteEntry } from "./src/utils/noteHelpers";
 
-export class QuickNoteApp extends App {
+export class QuickNoteApp extends App implements IUIKitInteractionHandler {
   constructor(info: IAppInfo, logger: ILogger, accessors: IAppAccessors) {
     super(info, logger, accessors);
   }
@@ -16,7 +40,84 @@ export class QuickNoteApp extends App {
     configuration: IConfigurationExtend
   ): Promise<void> {
     await configuration.slashCommands.provideSlashCommand(
-      new QuickNoteCommand()
+      new QuickNoteCommand(this.getID())
     );
+  }
+
+  public async executeViewSubmitHandler(
+    context: UIKitViewSubmitInteractionContext,
+    read: IRead,
+    _http: IHttp,
+    persistence: IPersistence
+  ): Promise<IUIKitResponse> {
+    const data = context.getInteractionData();
+    if (data.view.id !== QUICK_NOTE_MODAL_ID) {
+      return context.getInteractionResponder().successResponse();
+    }
+
+    const state = data.view.state as Record<
+      string,
+      Record<string, string | undefined>
+    >;
+    const rawText =
+      state?.[QUICK_NOTE_INPUT_BLOCK_ID]?.[QUICK_NOTE_INPUT_ACTION_ID] ?? "";
+    const text = rawText.trim();
+
+    if (!text) {
+      return context.getInteractionResponder().viewErrorResponse({
+        viewId: QUICK_NOTE_MODAL_ID,
+        errors: {
+          [QUICK_NOTE_INPUT_ACTION_ID]: "Please enter a note before saving.",
+        },
+      });
+    }
+
+    const currentNotes = await getUserNotes(read, data.user.id);
+    const updatedNotes: NoteEntry[] = [
+      ...currentNotes,
+      { text, createdAt: new Date().toISOString() },
+    ];
+    await saveUserNotes(persistence, data.user.id, updatedNotes);
+
+    const updatedModal = buildQuickNotesModal(this.getID(), updatedNotes);
+    return context
+      .getInteractionResponder()
+      .updateModalViewResponse(updatedModal);
+  }
+
+  public async executeBlockActionHandler(
+    context: UIKitBlockInteractionContext,
+    read: IRead,
+    _http: IHttp,
+    persistence: IPersistence,
+    _modify: IModify
+  ): Promise<IUIKitResponse> {
+    const data = context.getInteractionData();
+    const userId = data.user.id;
+
+    if (data.actionId === QUICK_NOTE_DELETE_ACTION_ID) {
+      const index = Number(data.value);
+      const currentNotes = await getUserNotes(read, userId);
+      const { removed, updated } = deleteNoteByIndex(currentNotes, index);
+
+      if (removed) {
+        await saveUserNotes(persistence, userId, updated);
+      }
+
+      const updatedModal = buildQuickNotesModal(this.getID(), updated);
+      return context
+        .getInteractionResponder()
+        .updateModalViewResponse(updatedModal);
+    }
+
+    if (data.actionId === QUICK_NOTE_CLEAR_ACTION_ID) {
+      await clearUserNotes(persistence, userId);
+      const updatedModal = buildQuickNotesModal(this.getID(), []);
+      return context
+        .getInteractionResponder()
+        .updateModalViewResponse(updatedModal);
+    }
+
+    return context.getInteractionResponder().successResponse();
   }
 }
