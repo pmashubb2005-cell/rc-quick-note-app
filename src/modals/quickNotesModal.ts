@@ -63,6 +63,12 @@ export function parseModalMetadata(raw?: string): ModalMetadata {
   }
 }
 
+export function getInputActionId(inputRevision = 0): string {
+  return inputRevision > 0
+    ? `${QUICK_NOTE_INPUT_ACTION_ID}_${inputRevision}`
+    : QUICK_NOTE_INPUT_ACTION_ID;
+}
+
 export function extractNoteTextFromState(
   state: Record<string, Record<string, string | undefined>> | undefined,
   inputRevision = 0
@@ -71,16 +77,25 @@ export function extractNoteTextFromState(
     return "";
   }
   const expectedBlockId = getInputBlockId(inputRevision);
-  if (expectedBlockId in state) {
-    return state[expectedBlockId]?.[QUICK_NOTE_INPUT_ACTION_ID] ?? "";
-  }
-  const matchingKey = Object.keys(state).find((key) =>
-    key.startsWith(QUICK_NOTE_INPUT_BLOCK_PREFIX)
-  );
-  if (!matchingKey) {
+  const expectedActionId = getInputActionId(inputRevision);
+  const blockState =
+    expectedBlockId in state
+      ? state[expectedBlockId]
+      : state[
+          Object.keys(state).find((key) =>
+            key.startsWith(QUICK_NOTE_INPUT_BLOCK_PREFIX)
+          ) ?? ""
+        ];
+  if (!blockState) {
     return "";
   }
-  return state[matchingKey]?.[QUICK_NOTE_INPUT_ACTION_ID] ?? "";
+  if (expectedActionId in blockState) {
+    return blockState[expectedActionId] ?? "";
+  }
+  const matchingActionKey = Object.keys(blockState).find((key) =>
+    key.startsWith(QUICK_NOTE_INPUT_ACTION_ID)
+  );
+  return matchingActionKey ? (blockState[matchingActionKey] ?? "") : "";
 }
 
 export function buildQuickNotesModal(
@@ -97,7 +112,8 @@ export function buildQuickNotesModal(
       : undefined;
   const isEditing = editingIndex !== undefined;
   const inputBlockId = getInputBlockId(inputRevision);
-  const initialValue = isEditing ? notes[editingIndex - 1].text : undefined;
+  const inputActionId = getInputActionId(inputRevision);
+  const initialValue = isEditing ? notes[editingIndex - 1].text : "";
 
   const blocks: LayoutBlock[] = [
     {
@@ -113,9 +129,9 @@ export function buildQuickNotesModal(
         type: "plain_text_input",
         appId,
         blockId: inputBlockId,
-        actionId: QUICK_NOTE_INPUT_ACTION_ID,
+        actionId: inputActionId,
         placeholder: { type: "plain_text", text: "Write your note here..." },
-        ...(initialValue !== undefined ? { initialValue } : {}),
+        initialValue,
         multiline: true,
       },
     },

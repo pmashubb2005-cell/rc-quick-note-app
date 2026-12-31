@@ -19,12 +19,12 @@ import { QuickNoteCommand } from "./src/commands/QuickNoteCommand";
 import {
   buildQuickNotesModal,
   extractNoteTextFromState,
+  getInputActionId,
   parseModalMetadata,
   QUICK_NOTE_CANCEL_EDIT_ACTION_ID,
   QUICK_NOTE_CLEAR_ACTION_ID,
   QUICK_NOTE_DELETE_ACTION_ID,
   QUICK_NOTE_EDIT_ACTION_ID,
-  QUICK_NOTE_INPUT_ACTION_ID,
   QUICK_NOTE_MODAL_ID,
 } from "./src/modals/quickNotesModal";
 import {
@@ -64,6 +64,7 @@ export class QuickNoteApp extends App implements IUIKitInteractionHandler {
 
     const metadata = parseModalMetadata(data.view.private_metadata);
     const currentRevision = metadata.inputRevision ?? 0;
+    const currentInputActionId = getInputActionId(currentRevision);
     const state = data.view.state as
       | Record<string, Record<string, string | undefined>>
       | undefined;
@@ -73,7 +74,7 @@ export class QuickNoteApp extends App implements IUIKitInteractionHandler {
       return context.getInteractionResponder().viewErrorResponse({
         viewId: QUICK_NOTE_MODAL_ID,
         errors: {
-          [QUICK_NOTE_INPUT_ACTION_ID]: "Please enter a note before saving.",
+          [currentInputActionId]: "Please enter a note before saving.",
         },
       });
     }
@@ -91,7 +92,7 @@ export class QuickNoteApp extends App implements IUIKitInteractionHandler {
         return context.getInteractionResponder().viewErrorResponse({
           viewId: QUICK_NOTE_MODAL_ID,
           errors: {
-            [QUICK_NOTE_INPUT_ACTION_ID]:
+            [currentInputActionId]:
               "That note no longer exists. Click Cancel Edit to return to your list.",
           },
         });
@@ -106,7 +107,7 @@ export class QuickNoteApp extends App implements IUIKitInteractionHandler {
 
     await saveUserNotes(persistence, data.user.id, updatedNotes);
 
-    // Rotate the input blockId so Rocket.Chat clears the textarea cleanly.
+    // Rotate both blockId and actionId so Rocket.Chat remounts the input cleanly.
     const updatedModal = buildQuickNotesModal(this.getID(), updatedNotes, {
       inputRevision: currentRevision + 1,
     });

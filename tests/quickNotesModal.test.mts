@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   buildQuickNotesModal,
   extractNoteTextFromState,
+  getInputActionId,
   getInputBlockId,
   parseModalMetadata,
   QUICK_NOTE_CANCEL_EDIT_ACTION_ID,
@@ -44,6 +45,7 @@ test("buildQuickNotesModal renders edit and delete buttons for saved notes plus 
   const inputBlock = modal.blocks.find((b) => b.type === "input");
   assert.ok(inputBlock);
   assert.equal(inputBlock.blockId, getInputBlockId(2));
+  assert.equal(inputBlock.element.actionId, getInputActionId(2));
 
   const itemActionBlocks = modal.blocks.filter(
     (b) => b.type === "actions" && b.blockId?.startsWith("quicknote_item_actions_")
@@ -85,11 +87,11 @@ test("buildQuickNotesModal enters inline edit mode with initialValue and Cancel 
   assert.equal(editControls.elements[0].actionId, QUICK_NOTE_CANCEL_EDIT_ACTION_ID);
 });
 
-test("extractNoteTextFromState reads rotated blockIds cleanly", () => {
+test("extractNoteTextFromState reads rotated blockIds and actionIds cleanly", () => {
   assert.equal(
     extractNoteTextFromState(
       {
-        [getInputBlockId(3)]: { [QUICK_NOTE_INPUT_ACTION_ID]: "Updated text" },
+        [getInputBlockId(3)]: { [getInputActionId(3)]: "Updated text" },
       },
       3
     ),
@@ -98,7 +100,7 @@ test("extractNoteTextFromState reads rotated blockIds cleanly", () => {
   assert.equal(
     extractNoteTextFromState(
       {
-        [getInputBlockId(99)]: { [QUICK_NOTE_INPUT_ACTION_ID]: "Fallback text" },
+        [getInputBlockId(99)]: { [getInputActionId(99)]: "Fallback text" },
       },
       1
     ),
